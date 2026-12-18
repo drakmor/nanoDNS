@@ -1496,6 +1496,19 @@ find_default_gateway(struct in_addr *gateway) {
        ((const struct sockaddr_in *)dst)->sin_addr.s_addr != INADDR_ANY) {
       continue;
     }
+    /* A 0.0.0.0 destination with a nonzero mask (e.g. 0.0.0.0/1, the split-tunnel trick) is not
+     * the default route; skip it so only a real 0.0.0.0/0 supplies the gateway. */
+    if(rtm->rtm_addrs & RTA_NETMASK) {
+      const struct sockaddr *netmask =
+        (const struct sockaddr *)((const char *)gw + SA_SIZE(gw));
+      int nonzero = 0;
+      for(int i = 4; i < netmask->sa_len; i++) {
+        nonzero |= ((const unsigned char *)netmask)[i];
+      }
+      if(nonzero) {
+        continue;
+      }
+    }
     *gateway = ((const struct sockaddr_in *)gw)->sin_addr;
     found = 0;
     break;
